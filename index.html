@@ -6,13 +6,13 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" id="sbStyle">
-<meta name="apple-mobile-web-app-title" content="Hisob">
+<meta name="apple-mobile-web-app-title" content="uShumor">
 <meta name="theme-color" content="#0E0E10" id="themeColor">
 <meta name="format-detection" content="telephone=no">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <link rel="icon" type="image/png" href="icons/icon-192.png">
-<title>Hisob</title>
+<title>uShumor</title>
 <script>
   // тема до отрисовки, чтобы не мигало
   (function(){try{var t=localStorage.getItem('hisob.theme')||'dark';var d=t==='dark'||(t==='auto'&&matchMedia('(prefers-color-scheme: dark)').matches);
@@ -49,7 +49,8 @@ main{flex:1;position:relative;min-height:0}
 .hdr{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 16px 6px;min-height:54px;flex:none}
 .hdr h1{font-family:var(--fd);font-size:30px;font-weight:700;letter-spacing:-.025em}
 .logo{font-family:var(--fd);font-weight:800;font-size:25px;letter-spacing:-.035em}
-.logo b{color:var(--acc)}
+.logo b{color:var(--acc2)}
+[data-theme="light"] .logo b{color:var(--acc)}
 .hdr-r{display:flex;gap:8px;align-items:center}
 .ibtn{width:38px;height:38px;border-radius:50%;background:var(--s1);display:grid;place-items:center;position:relative;color:var(--t2)}
 .ibtn svg.i{width:20px;height:20px}
@@ -297,7 +298,7 @@ textarea.paste{width:100%;min-height:180px;border-radius:14px;border:0;backgroun
     <!-- ВВОД -->
     <section class="view on" id="v-add">
       <div class="hdr">
-        <div class="logo">Hisob<b>.</b></div>
+        <div class="logo"><b>u</b>Shumor</div>
         <div class="hdr-r">
           <button class="pill" id="todayPill"><span>Сегодня</span><b id="todaySum">0</b></button>
           <button class="ibtn" id="gear" aria-label="Настройки"><svg class="i" viewBox="0 0 24 24"><path d="M4 7h9M18 7h2M4 17h3M12 17h8"/><circle cx="15.5" cy="7" r="2.3"/><circle cx="9.5" cy="17" r="2.3"/></svg><i class="dot" id="gearDot" hidden></i></button>
@@ -372,7 +373,7 @@ textarea.paste{width:100%;min-height:180px;border-radius:14px;border:0;backgroun
 
 <script>
 'use strict';
-const VER='1.6';
+const VER='1.7';
 const $=(s,r=document)=>r.querySelector(s), $$=(s,r=document)=>[...r.querySelectorAll(s)];
 const el=html=>{const t=document.createElement('template');t.innerHTML=html.trim();return t.content.firstElementChild};
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -1120,7 +1121,7 @@ function openSettings(){
     <div class="sec">Категории</div>
     <div class="list" id="sCats"></div>
     <div class="list" style="margin-top:14px"><button class="li bad" data-a="wipe"><span class="grow">Удалить все данные</span></button></div>
-    <div class="note" style="text-align:center;padding-top:18px">Hisob ${VER} · ${S.entries.length} ${plural(S.entries.length,'запись','записи','записей')}${Store.ls?' · резервное хранилище':''}</div>
+    <div class="note" style="text-align:center;padding-top:18px">uShumor ${VER} · ${S.entries.length} ${plural(S.entries.length,'запись','записи','записей')}${Store.ls?' · резервное хранилище':''}</div>
   </div>`);
   const rcats=()=>{$('#sCats',body).innerHTML=S.cats.map(c=>`<button class="li" data-cat="${c.id}"><span class="ic" style="background:color-mix(in srgb,${c.color} 22%,transparent)">${c.emoji}</span><span class="grow">${esc(c.name)}</span>${c.budget?`<span class="val">${money(c.budget,true)}/мес</span>`:''}<svg class="i chev" viewBox="0 0 24 24" style="width:18px;color:var(--t3)"><path d="M9 6l6 6-6 6"/></svg></button>`).join('')+`<button class="li acc" data-cat="+"><span class="grow">+ Новая категория</span></button>`};
   rcats();
@@ -1180,13 +1181,13 @@ async function shareFile(name,mime,content){
 const stamp=()=>{const d=new Date();return d.getFullYear()+'-'+pad2(d.getMonth()+1)+'-'+pad2(d.getDate())};
 async function exportJSON(){
   const data={app:'hisob',v:1,exported:new Date().toISOString(),entries:S.entries,cats:S.cats,ppl:S.ppl,set:S.set};
-  if(await shareFile(`hisob-backup-${stamp()}.json`,'application/json',JSON.stringify(data))){S.set.lastBackup=Date.now();await saveSet();checkBackupDot();toast('Бэкап сохранён',{ms:1800})}
+  if(await shareFile(`ushumor-backup-${stamp()}.json`,'application/json',JSON.stringify(data))){S.set.lastBackup=Date.now();await saveSet();checkBackupDot();toast('Бэкап сохранён',{ms:1800})}
 }
 function exportCSV(){
   const q=v=>{v=String(v??'');return /[;"\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
   const rows=[['Дата','Время','Сумма (смн)','Валюта','Сумма в валюте','Описание','Категория','Для кого','Заметка']];
   S.entries.forEach(e=>{const d=new Date(e.ts);rows.push([pad2(d.getDate())+'.'+pad2(d.getMonth()+1)+'.'+d.getFullYear(),hm(e.ts),String(e.amt).replace('.',','),e.cur||'TJS',String(e.orig??e.amt).replace('.',','),e.text,cat(e.cat).name,(e.ppl||[]).map(p=>person(p)?.name).filter(Boolean).join(', '),e.note||''])});
-  shareFile(`hisob-${stamp()}.csv`,'text/csv','﻿'+rows.map(r=>r.map(q).join(';')).join('\r\n'));
+  shareFile(`ushumor-${stamp()}.csv`,'text/csv','﻿'+rows.map(r=>r.map(q).join(';')).join('\r\n'));
 }
 $('#fileIn').onchange=async ev=>{
   const f=ev.target.files[0];ev.target.value='';if(!f)return;
@@ -1200,7 +1201,7 @@ $('#fileIn').onchange=async ev=>{
       if(!await ask({title:'Импорт бэкапа',text:`Новых записей: ${add.length} (уже есть: ${d.entries.length-add.length}). Добавить?`,ok:'Добавить'}))return;
       S.entries.push(...add);sortE();await Store.putMany(add);changed();toast(`Добавлено записей: ${add.length}`,{ms:2500});
     }else{await importRows(parseCSV(text))}
-  }catch(e){ask({title:'Не получилось прочитать файл',text:'Поддерживаются бэкап Hisob (.json) и таблицы (.csv): дата, сумма, описание, категория.',ok:'Понятно',noCancel:true})}
+  }catch(e){ask({title:'Не получилось прочитать файл',text:'Поддерживаются бэкап uShumor/Hisob (.json) и таблицы (.csv): дата, сумма, описание, категория.',ok:'Понятно',noCancel:true})}
 };
 function parseCSV(t){
   t=t.replace(/^﻿/,'');const first=t.split(/\r?\n/)[0]||'';

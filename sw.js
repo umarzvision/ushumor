@@ -1,13 +1,15 @@
-// Hisob — офлайн-кэш. Страница приложения: сначала сеть (сразу свежая версия), без сети — из кэша.
-const CACHE = 'hisob-v7';
-const ASSETS = ['./', './index.html', './manifest.webmanifest', './icons/icon-180.png', './icons/icon-192.png', './icons/icon-512.png'];
+// uShumor — офлайн-кэш. Страница приложения: сначала сеть (сразу свежая версия), без сети — из кэша.
+const CACHE = 'ushumor-v8';
+const ASSETS = ['./', './index.html', './manifest.webmanifest', './icons/icon-180.png', './icons/icon-192.png', './icons/icon-512.png', './icons/icon.svg'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS.map(u => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting()));
 });
 self.addEventListener('activate', e => {
   e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim()));
 });
-const isApp = url => { const p = new URL(url).pathname; return /\/hisob\/?$/.test(p) || p.endsWith('/hisob/index.html') || p === '/' || p.endsWith('/index.html'); };
+// страница приложения — корень его папки (работает при любом имени репозитория)
+const SCOPE = new URL(self.registration.scope).pathname;
+const isApp = url => { const p = new URL(url).pathname; return p === SCOPE || p === SCOPE.replace(/\/$/, '') || p === SCOPE + 'index.html'; };
 self.addEventListener('fetch', e => {
   const req = e.request;
   if (req.method !== 'GET' || new URL(req.url).origin !== location.origin) return;
