@@ -1,5 +1,5 @@
 // uShumor — офлайн-кэш. Страница приложения: сначала сеть (сразу свежая версия), без сети — из кэша.
-const CACHE = 'ushumor-v9';
+const CACHE = 'ushumor-v10';
 const ASSETS = ['./', './index.html', './manifest.webmanifest', './icons/icon-180.png', './icons/icon-192.png', './icons/icon-512.png', './icons/icon.svg'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS.map(u => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting()));
