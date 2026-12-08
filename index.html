@@ -180,6 +180,18 @@ input.hx{position:absolute;left:50%;top:50%;width:2px;height:2px;opacity:.01;poi
 .bud .bar,.cbar{height:8px;border-radius:4px;background:var(--s3);overflow:hidden}
 .bud .bar i,.cbar i{display:block;height:100%;border-radius:4px;background:var(--acc)}
 .bud .bar i.over{background:var(--bad)}
+.backbtn{display:inline-flex;align-items:center;gap:2px;height:32px;padding:0 13px 0 9px;border-radius:16px;background:var(--s2);color:var(--acc);font-weight:600;font-size:14.5px;margin:4px 0 6px}
+.backbtn svg{width:16px;height:16px}
+.lnk{color:var(--acc);font-weight:600}
+.stats [data-go]{cursor:pointer}.stats [data-go] span::after{content:' ›';color:var(--acc)}
+.bud{cursor:pointer}
+button.trow{width:100%;text-align:left}
+.trow .go,.it .go{color:var(--t3);margin-left:4px}
+.drill .it{width:100%}
+.links{display:flex;flex-wrap:wrap;gap:8px;margin:2px 0 4px}
+.links button{height:32px;padding:0 12px;border-radius:16px;background:var(--s2);font-size:14px;color:var(--t1);display:inline-flex;align-items:center;gap:4px}
+.links button b{color:var(--acc);font-weight:600}
+.dayh{cursor:pointer}
 .bud .bar.tm{margin-top:6px}
 .bud .bar.tm i{background:var(--acc2)}
 .bud .bt{display:flex;justify-content:space-between;font-size:12.5px;color:var(--t2);margin-top:6px}
@@ -375,7 +387,7 @@ textarea.paste{width:100%;min-height:180px;border-radius:14px;border:0;backgroun
 
 <script>
 'use strict';
-const VER='1.7';
+const VER='1.8';
 const $=(s,r=document)=>r.querySelector(s), $$=(s,r=document)=>[...r.querySelectorAll(s)];
 const el=html=>{const t=document.createElement('template');t.innerHTML=html.trim();return t.content.firstElementChild};
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -780,7 +792,7 @@ function renderToday(){
   for(let i=S.entries.length-1;i>=0;i--){const e=S.entries[i];if(e.ts<t)break;if(e.ts<t+DAY)s+=e.amt}
   $('#todaySum').textContent=money(s,true);
 }
-$('#todayPill').onclick=()=>{L={off:0,all:false};LF={cat:null,person:null};show('log')};
+$('#todayPill').onclick=()=>goJournal({rng:dayRng(Date.now())});
 $('#gear').onclick=()=>openSettings();
 
 /* ---------- периоды ---------- */
@@ -798,30 +810,33 @@ const inR=r=>S.entries.filter(e=>e.ts>=r.s&&e.ts<r.e);
 const total=a=>r2(a.reduce((x,e)=>x+e.amt,0));
 
 /* ---------- Журнал ---------- */
-let L={off:0,all:false},LF={cat:null,person:null},LLIM=250;
+let L={off:0,all:false},LF={cat:null,person:null,text:null,rng:null},LLIM=250;
 function renderLog(){
-  const q=norm($('#logQ').value),all=L.all||!!q;
-  const r=all?null:range('month',L.off);
-  $('#logPer').textContent=all?'все записи':r.label;
-  $$('#logNav .nav').forEach(b=>b.disabled=all||(b.dataset.d==='1'&&L.off>=0));
+  const q=norm($('#logQ').value),all=(L.all||!!q)&&!LF.rng;
+  const r=LF.rng||(all?null:range('month',L.off));
+  $('#logPer').textContent=LF.rng?LF.rng.label:all?'все записи':r.label;
+  $$('#logNav .nav').forEach(b=>b.disabled=all||!!LF.rng||(b.dataset.d==='1'&&L.off>=0));
   let list=(r?inR(r):S.entries.slice());
   if(LF.cat)list=list.filter(e=>e.cat===LF.cat);
   if(LF.person)list=list.filter(e=>(e.ppl||[]).includes(LF.person));
+  if(LF.text)list=list.filter(e=>(norm(e.text)||'—')===LF.text.k);
   if(q)list=list.filter(e=>(norm(e.text)+' '+norm(e.note)+' '+norm(cat(e.cat).name)+' '+(e.ppl||[]).map(p=>norm(person(p)?.name)).join(' ')).includes(q));
   list.reverse();
   // фильтр-чипы по категориям периода
   const bc={};(r?inR(r):S.entries).forEach(e=>{bc[e.cat]=(bc[e.cat]||0)+e.amt});
   const cats=Object.keys(bc).sort((a,b)=>bc[b]-bc[a]);
-  let h='';
-  if(cats.length>1||LF.cat||LF.person){
+  let h=backHTML();
+  if(cats.length>1||LF.cat||LF.person||LF.text||LF.rng){
     h+=`<div class="chips" id="logF">`;
-    if(LF.person&&person(LF.person))h+=`<button class="chip on" data-fp="x">${esc(person(LF.person).name)} ✕</button>`;
+    if(LF.rng)h+=`<button class="chip on" data-fx="rng">${esc(LF.rng.label)} ✕</button>`;
+    if(LF.text)h+=`<button class="chip on" data-fx="text">«${esc(LF.text.l)}» ✕</button>`;
+    if(LF.person&&person(LF.person))h+=`<button class="chip on" data-fx="person">${esc(person(LF.person).name)} ✕</button>`;
     h+=`<button class="chip${!LF.cat?' on':''}" data-fc="">Все</button>`+cats.map(c=>`<button class="chip${LF.cat===c?' on':''}" data-fc="${c}">${cat(c).emoji} ${esc(cat(c).name)}</button>`).join('')+`</div>`;
   }
-  h+=`<div class="sumbar"><span>${list.length} ${plural(list.length,'запись','записи','записей')}</span><b>${money(total(list))}${U}</b></div>`;
+  h+=`<div class="sumbar"><span>${list.length} ${plural(list.length,'запись','записи','записей')}${list.length&&!q?' · <button class="lnk" data-torep>в отчёте ›</button>':''}</span><b>${money(total(list))}${U}</b></div>`;
   if(!list.length){h+=S.entries.length?`<div class="empty"><b>🔍</b>Ничего не найдено</div>`:`<div class="empty"><b>🧾</b>Здесь появятся твои расходы.<br>Набери сумму на экране «Расход» и нажми ✓</div>`}
   let curDay=null,buf='',dayTot=0;
-  const flush=()=>{if(curDay!==null)h+=`<div class="dayh"><span>${dayLabel(curDay)}</span><span class="num">${money(dayTot)}</span></div><div class="group">${buf}</div>`};
+  const flush=()=>{if(curDay!==null)h+=`<div class="dayh" data-day="${curDay}"><span>${dayLabel(curDay)}</span><span class="num">${money(dayTot)}</span></div><div class="group">${buf}</div>`};
   list.slice(0,LLIM).forEach(e=>{
     const k=dayKey(e.ts);if(curDay===null||dayKey(curDay)!==k){flush();curDay=e.ts;buf='';dayTot=0}
     dayTot+=e.amt;buf+=rowHTML(e);
@@ -840,11 +855,16 @@ function plural(n,a,b,c){n=Math.abs(n)%100;const n1=n%10;if(n>10&&n<20)return c;
 $('#logBody').onclick=e=>{
   const r=e.target.closest('.row');if(r){openEditor(r.dataset.id);return}
   const f=e.target.closest('[data-fc]');if(f){LF.cat=f.dataset.fc||null;renderLog();return}
-  if(e.target.closest('[data-fp]')){LF.person=null;renderLog();return}
+  const fx=e.target.closest('[data-fx]');if(fx){LF[fx.dataset.fx]=null;renderLog();return}
+  const dh=e.target.closest('[data-day]');if(dh){if(!LF.rng){pushBack('log');LF.rng=dayRng(+dh.dataset.day);renderLog();$('#logBody').scrollTop=0}return}
+  if(e.target.closest('[data-torep]')){
+    let np;if(LF.rng){const sp=LF.rng.e-LF.rng.s;np=sp>40*DAY?{type:'year',off:new Date(LF.rng.s).getFullYear()-new Date().getFullYear()}:sp>2*DAY?{type:'week',off:Math.round((sod(LF.rng.s)-range('week',0).s)/(7*DAY))}:{type:'month',off:monthOff(LF.rng.s)}}
+    else np=L.all?{type:'all',off:0}:{type:'month',off:L.off};
+    goReport(np,LF.cat);return}
   if(e.target.id==='logMore'){LLIM+=500;renderLog()}
 };
 $('#logNav').onclick=e=>{const b=e.target.closest('.nav');if(b){L.off+=+b.dataset.d;LLIM=250;renderLog()}};
-$('#logPer').onclick=()=>{L.all=!L.all;renderLog()};
+$('#logPer').onclick=()=>{if(LF.rng){LF.rng=null}else L.all=!L.all;renderLog()};
 $('#logSearchBtn').onclick=()=>{const s=$('#logSearch');s.hidden=!s.hidden;$('#logSearchBtn').classList.toggle('on',!s.hidden);if(!s.hidden)$('#logQ').focus();else{$('#logQ').value='';renderLog()}};
 $('#logQ').oninput=()=>renderLog();
 
@@ -864,16 +884,17 @@ function renderRep(){
   if(!list.length){$('#repBody').innerHTML=`<div class="empty"><b>📊</b>За этот период расходов нет</div>`;return}
   const ongoing=now>=r.s&&now<r.e;
   const days=Math.max(1,Math.ceil(((ongoing?now:r.e)-r.s)/DAY));
-  let h=`<div class="card hero"><div class="lbl">Потрачено</div><div class="big">${money(tot,true)}<small> смн</small></div><div class="stats">
-    <div><span>В день</span><b>${money(tot/days,true)}</b></div><div><span>Записей</span><b>${list.length}</b></div>`;
+  let h=backHTML()+`<div class="card hero"><div class="lbl">Потрачено</div><div class="big">${money(tot,true)}<small> смн</small></div><div class="stats">
+    <div><span>В день</span><b>${money(tot/days,true)}</b></div><div data-go="list"><span>Записей</span><b>${list.length}</b></div>`;
   if(ongoing&&(P.type==='month'||P.type==='week'||P.type==='year')){const full=Math.round((r.e-r.s)/DAY);h+=`<div><span>Прогноз</span><b>≈${money(tot/days*full,true)}</b></div>`}
-  else h+=`<div><span>Макс. день</span><b>${money(Math.max(...Object.values(byDay(list))),true)}</b></div>`;
+  else{const bd=byDay(list),mk=Object.keys(bd).reduce((a,k)=>bd[k]>bd[a]?k:a);
+    h+=`<div data-go="day" data-ts="${new Date(Math.floor(mk/10000),Math.floor(mk/100)%100,mk%100).getTime()}"><span>Макс. день</span><b>${money(bd[mk],true)}</b></div>`}
   h+=`</div>`;
   if(P.type!=='all'){const pr=prevSameSpan(r),pt=total(inR(pr));
     if(pt>0){const d=Math.round((tot-pt)/pt*100);const word={week:'неделе',month:'месяцу',year:'году'}[P.type];
       h+=`<div class="cmp"><span class="${d>0?'up':'dn'}">${d>0?'▲':'▼'} ${Math.abs(d)}%</span> к прошлому ${word}${pr.partial?' за те же дни':''} (${money(pt,true)} смн)</div>`}}
   if(P.type==='month'&&S.set.budget>0){const b=S.set.budget,left=b-tot,dl=ongoing?Math.max(1,Math.round((r.e-sod(now))/DAY)):0;
-    h+=`<div class="bud"><div class="bar"><i class="${tot>b?'over':''}" style="width:${Math.min(100,tot/b*100)}%"></i></div><div class="bar tm"><i style="width:${(ongoing?(now-r.s)/(r.e-r.s):now>=r.e?1:0)*100}%"></i></div><div class="bt"><span>Бюджет ${money(b,true)}</span><span>${left>=0?'осталось '+money(left,true)+(dl?' · '+money(left/dl,true)+' в день':''):'перерасход '+money(-left,true)}</span></div></div>`}
+    h+=`<div class="bud" data-bud><div class="bar"><i class="${tot>b?'over':''}" style="width:${Math.min(100,tot/b*100)}%"></i></div><div class="bar tm"><i style="width:${(ongoing?(now-r.s)/(r.e-r.s):now>=r.e?1:0)*100}%"></i></div><div class="bt"><span>Бюджет ${money(b,true)}</span><span>${left>=0?'осталось '+money(left,true)+(dl?' · '+money(left/dl,true)+' в день':''):'перерасход '+money(-left,true)}</span></div></div>`}
   h+=`</div>`;
   // категории
   const bc={};list.forEach(e=>{bc[e.cat]=(bc[e.cat]||0)+e.amt});
@@ -883,7 +904,7 @@ function renderRep(){
   cs.forEach(c=>{const x=cat(c),pc=bc[c]/tot*100,mb=x.budget&&P.type==='month',cb=mb?` / ${money(x.budget,true)}`:'';
     h+=`<button class="crow${selCat===c?' sel':''}${selCat&&selCat!==c?' dim':''}" data-dc="${c}"><div class="ico" style="--c:${x.color}">${x.emoji}</div><div class="mid"><div class="nm"><span>${esc(x.name)}</span><b>${money(bc[c],true)}${cb}</b></div><div class="sub"><div class="cbar"><i style="width:${mb?Math.min(100,bc[c]/x.budget*100):pc}%;background:${mb&&bc[c]>x.budget?'var(--bad)':x.color}"></i></div><span class="pc">${pc<1?'<1':Math.round(pc)}%</span></div></div></button>`;
     if(selCat===c){const it=topItems(list.filter(e=>e.cat===c)).slice(0,8);
-      h+=`<div class="drill">${catTrend(c,r)}${it.map(i=>`<div class="it"><span>${esc(i.text)} <span style="color:var(--t3)">×${i.n}</span></span><b>${money(i.v,true)}</b></div>`).join('')}<button class="go" data-goc="${c}">Все записи →</button></div>`}
+      h+=`<div class="drill">${catTrend(c,r)}${it.map(i=>`<button class="it" data-gtext="${esc(i.k)}" data-l="${esc(i.text)}"><span>${esc(i.text)} <span style="color:var(--t3)">×${i.n}</span></span><b>${money(i.v,true)}<span class="go">›</span></b></button>`).join('')}<button class="go" data-goc="${c}">Все записи →</button></div>`}
   });
   h+=`</div>`;
   // накопление
@@ -892,10 +913,10 @@ function renderRep(){
   h+=`<div class="card"><h3>${P.type==='year'||P.type==='all'?'По месяцам':'По дням'}</h3>${barsHTML(r,list)}</div>`;
   // топ покупок
   const ti=topItems(list).sort((a,b)=>topBy==='sum'?b.v-a.v:b.n-a.n);
-  h+=`<div class="card"><h3>Топ покупок <button id="topBy">${topBy==='sum'?'по сумме':'по количеству'} ⇅</button></h3>${ti.slice(0,topN).map((i,k)=>`<div class="trow"><span class="n">${k+1}</span><div class="mid"><div>${esc(i.text)}</div><div>${i.n} ${plural(i.n,'раз','раза','раз')} · в среднем ${money(i.v/i.n,i.v/i.n>=100)}</div></div><b>${money(i.v,true)}</b></div>`).join('')}${ti.length>topN?`<button class="morebtn" id="topMore">Ещё</button>`:''}</div>`;
+  h+=`<div class="card"><h3>Топ покупок <button id="topBy">${topBy==='sum'?'по сумме':'по количеству'} ⇅</button></h3>${ti.slice(0,topN).map((i,k)=>`<button class="trow" data-gtext="${esc(i.k)}" data-l="${esc(i.text)}"><span class="n">${k+1}</span><div class="mid"><div>${esc(i.text)}</div><div>${i.n} ${plural(i.n,'раз','раза','раз')} · в среднем ${money(i.v/i.n,i.v/i.n>=100)}</div></div><b>${money(i.v,true)}<span class="go">›</span></b></button>`).join('')}${ti.length>topN?`<button class="morebtn" id="topMore">Ещё</button>`:''}</div>`;
   // люди
   const bp=byPerson(list);const ps=Object.keys(bp).sort((a,b)=>bp[b].v-bp[a].v);
-  if(ps.length){h+=`<div class="card"><h3>Люди <button id="toPpl">все →</button></h3>${ps.slice(0,5).map(p=>{const x=person(p);return x?`<div class="trow"><div class="av" style="--c:${x.color};width:30px;height:30px;font-size:13px">${esc(x.name[0])}</div><div class="mid"><div>${esc(x.name)}</div><div>${bp[p].n} ${plural(bp[p].n,'запись','записи','записей')}</div></div><b>${money(bp[p].v,true)}</b></div>`:''}).join('')}</div>`}
+  if(ps.length){h+=`<div class="card"><h3>Люди <button id="toPpl">все →</button></h3>${ps.slice(0,5).map(p=>{const x=person(p);return x?`<button class="trow" data-pid="${p}"><div class="av" style="--c:${x.color};width:30px;height:30px;font-size:13px">${esc(x.name[0])}</div><div class="mid"><div>${esc(x.name)}</div><div>${bp[p].n} ${plural(bp[p].n,'запись','записи','записей')}</div></div><b>${money(bp[p].v,true)}<span class="go">›</span></b></button>`:''}).join('')}</div>`}
   // ещё аналитика
   h+=`<details class="more" id="moreAn"${moreOpen?' open':''}><summary>Ещё аналитика <svg class="i" viewBox="0 0 24 24" style="width:18px;height:18px"><path d="M6 9l6 6 6-6"/></svg></summary>`;
   const wd=new Array(7).fill(0),wdn=new Array(7).fill(0);list.forEach(e=>{wd[(new Date(e.ts).getDay()+6)%7]+=e.amt});
@@ -907,14 +928,14 @@ function renderRep(){
   h+=`<div class="card"><h3>Самые крупные траты</h3><div class="group" style="background:none;margin:0 -14px">${big.map(e=>rowHTML(e,true)).join('')}</div></div>`;
   const avgCheck=tot/list.length;
   const reg=topItems(list).filter(i=>i.n>=3).sort((a,b)=>b.v-a.v).slice(0,6);
-  h+=`<div class="card"><h3>Привычки</h3><div class="hint" style="padding:0 0 8px">Средний чек — <b style="color:var(--t1)">${money(avgCheck)} смн</b>. Регулярные траты этого периода (3+ раз):</div>${reg.length?reg.map(i=>`<div class="trow"><div class="mid"><div>${esc(i.text)}</div><div>${i.n} ${plural(i.n,'раз','раза','раз')}</div></div><b>${money(i.v,true)}</b></div>`).join(''):'<div class="hint">Пока нет</div>'}</div>`;
+  h+=`<div class="card"><h3>Привычки</h3><div class="hint" style="padding:0 0 8px">Средний чек — <b style="color:var(--t1)">${money(avgCheck)} смн</b>. Регулярные траты этого периода (3+ раз):</div>${reg.length?reg.map(i=>`<button class="trow" data-gtext="${esc(i.k)}" data-l="${esc(i.text)}"><div class="mid"><div>${esc(i.text)}</div><div>${i.n} ${plural(i.n,'раз','раза','раз')}</div></div><b>${money(i.v,true)}<span class="go">›</span></b></button>`).join(''):'<div class="hint">Пока нет</div>'}</div>`;
   h+=`</details>`;
   $('#repBody').innerHTML=h;
 }
 let moreOpen=false;
 function byDay(list){const m={};list.forEach(e=>{const k=dayKey(e.ts);m[k]=(m[k]||0)+e.amt});return m}
 function byPerson(list){const m={};list.forEach(e=>{const pp=e.ppl||[];pp.forEach(p=>{m[p]=m[p]||{v:0,n:0};m[p].v+=e.amt/pp.length;m[p].n++})});return m}
-function topItems(list){const m=new Map();list.forEach(e=>{const k=norm(e.text)||'—';let x=m.get(k);if(!x){x={text:e.text||'без описания',v:0,n:0};m.set(k,x)}x.v+=e.amt;x.n++;x.text=e.text||x.text});return [...m.values()].sort((a,b)=>b.v-a.v)}
+function topItems(list){const m=new Map();list.forEach(e=>{const k=norm(e.text)||'—';let x=m.get(k);if(!x){x={k,text:e.text||'без описания',v:0,n:0};m.set(k,x)}x.v+=e.amt;x.n++;x.text=e.text||x.text});return [...m.values()].sort((a,b)=>b.v-a.v)}
 function arcPath(cx,cy,R,r,a0,a1){
   const pt=(rad,a)=>(cx+rad*Math.sin(a)).toFixed(2)+' '+(cy-rad*Math.cos(a)).toFixed(2),lg=a1-a0>Math.PI?1:0;
   return `M${pt(R,a0)}A${R} ${R} 0 ${lg} 1 ${pt(R,a1)}L${pt(r,a1)}A${r} ${r} 0 ${lg} 0 ${pt(r,a0)}Z`;
@@ -996,7 +1017,8 @@ function barsHTML(r,list){
   const max=Math.max(...items.map(i=>i.v),1);
   const sel=repSel!=null&&items[repSel]?repSel:null;
   const capI=sel??items.reduce((b,it,i)=>it.v>items[b].v?i:b,0);
-  const cap=sel!=null?`${items[capI].cap}: <b>${money(items[capI].v)} смн</b>`:`Максимум — ${items[capI].cap}: <b>${money(items[capI].v,true)} смн</b>`;
+  const it0=items[capI],sp=it0.e-it0.s,go=it0.v?` · <button class="lnk" data-gb="${it0.s}" data-ge="${it0.e}" data-gc="${esc(it0.cap)}">${sp<2*DAY?'записи':sp<40*DAY?'открыть месяц':'открыть год'} ›</button>`:'';
+  const cap=sel!=null?`${it0.cap}: <b>${money(it0.v)} смн</b>${go}`:`Максимум — ${it0.cap}: <b>${money(it0.v,true)} смн</b>${go}`;
   return `<div class="bcap">${cap}</div><div class="bars">${items.map((it,i)=>`<div class="b${it.v?' v':''}${now>=it.s&&now<it.e?' hl':''}${i===sel?' sel':''}" data-bi="${i}"><i style="height:${it.v/max*100}%"></i></div>`).join('')}</div><div class="blbl">${items.map(it=>`<span>${it.l}</span>`).join('')}</div>`;
 }
 function simpleBars(items){const max=Math.max(...items.map(i=>i.v),1);return `<div class="bars" style="height:90px">${items.map(it=>`<div class="b${it.v?' v':''}"><i style="height:${it.v/max*100}%"></i></div>`).join('')}</div><div class="blbl">${items.map(it=>`<span>${it.l}</span>`).join('')}</div>`}
@@ -1011,11 +1033,25 @@ $('#repBody').onclick=e=>{
   const b=e.target.closest('[data-bi]');if(b){repSel=repSel===+b.dataset.bi?null:+b.dataset.bi;keepScroll('#repBody',renderRep);return}
   if(e.target.id==='topBy'){topBy=topBy==='sum'?'cnt':'sum';keepScroll('#repBody',renderRep);return}
   if(e.target.id==='topMore'){topN+=15;keepScroll('#repBody',renderRep);return}
-  if(e.target.id==='toPpl'){show('ppl');return}
+  if(e.target.id==='toPpl'){pushBack('ppl');show('ppl');return}
+  const gt=e.target.closest('[data-gtext]');if(gt){goJournal({text:{k:gt.dataset.gtext,l:gt.dataset.l},cat:gt.closest('.drill')?selCat:null});return}
+  const pp=e.target.closest('[data-pid]');if(pp){openPerson(pp.dataset.pid);return}
+  const sg=e.target.closest('[data-go]');if(sg){if(sg.dataset.go==='list')goJournal({});else goJournal({rng:dayRng(+sg.dataset.ts)});return}
+  const gb=e.target.closest('[data-gb]');if(gb){const s0=+gb.dataset.gb,sp=+gb.dataset.ge-s0;
+    if(sp<2*DAY)goJournal({rng:dayRng(s0)});else if(sp<40*DAY)goReport({type:'month',off:monthOff(s0)});else goReport({type:'year',off:new Date(s0).getFullYear()-new Date().getFullYear()});return}
+  if(e.target.closest('[data-bud]')){editBudget();return}
   const r=e.target.closest('.row');if(r)openEditor(r.dataset.id);
 };
+async function editBudget(){const v=await ask({title:'Бюджет на месяц',text:'В сомони. Пусто или 0 — без бюджета.',input:'Сумма',value:S.set.budget?String(S.set.budget):'',ok:'Сохранить'});
+  if(v==null||v===false)return;S.set.budget=Math.max(0,parseFloat(String(v).replace(/\s/g,'').replace(',','.'))||0);await saveSet();keepScroll('#repBody',renderRep)}
 function keepScroll(sel,fn){const s=$(sel),t=s.scrollTop;fn();s.scrollTop=t}
-function goJournal(f){LF={cat:f.cat||null,person:f.person||null};if(P.type==='month'){L={off:P.off,all:false}}else L={off:0,all:true};LLIM=250;closeAllSheets();show('log')}
+function goJournal(f){
+  pushBack('log');
+  LF={cat:f.cat||null,person:f.person||null,text:f.text||null,rng:f.rng||null};
+  if(f.all)L={off:0,all:true};
+  else if(!f.rng&&(VIEW==='rep'||VIEW==='ppl')){
+    if(P.type==='month')L={off:P.off,all:false};else if(P.type==='all')L={off:0,all:true};else{L={off:0,all:false};LF.rng=range(P.type,P.off)}}
+  LLIM=250;closeAllSheets();show('log');$('#logBody').scrollTop=0}
 
 /* ---------- Люди ---------- */
 function renderPpl(){
@@ -1025,8 +1061,8 @@ function renderPpl(){
   $$('#pplNav .nav').forEach(b=>b.disabled=P.type==='all'||(b.dataset.d==='1'&&P.off>=0));
   const bp=byPerson(inR(r)),all=byPerson(S.entries);
   const ps=S.ppl.slice().sort((a,b)=>((bp[b.id]?.v||0)-(bp[a.id]?.v||0))||((all[b.id]?.v||0)-(all[a.id]?.v||0)));
-  let h='';
-  if(!ps.length)h=`<div class="empty"><b>👥</b>Здесь видно, на кого сколько уходит.<br><br>Отмечай человека прямо в тексте: <b style="display:inline;font-size:inherit;color:var(--t1)">«подарок @мама»</b> — или в «Подробнее» при вводе.</div>`;
+  let h=backHTML();
+  if(!ps.length)h+=`<div class="empty"><b>👥</b>Здесь видно, на кого сколько уходит.<br><br>Отмечай человека прямо в тексте: <b style="display:inline;font-size:inherit;color:var(--t1)">«подарок @мама»</b> — или в «Подробнее» при вводе.</div>`;
   else{const tot=ps.reduce((a,p)=>a+(bp[p.id]?.v||0),0);
     h+=`<div class="sumbar"><span>Всего на людей</span><b>${money(tot,true)}${U}</b></div><div class="group">`+ps.map(p=>{const v=bp[p.id];return `<button class="row" data-pid="${p.id}"><div class="av" style="--c:${p.color}">${esc(p.name[0])}</div><div class="mid"><div class="t">${esc(p.name)}</div><div class="s">${v?v.n+' '+plural(v.n,'запись','записи','записей'):'в этом периоде нет'}${all[p.id]?' · всего '+money(all[p.id].v,true):''}</div></div><div class="a">${v?money(v.v,true):'—'}</div><svg class="i chev" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></button>`}).join('')+`</div>`;
     h+=`<div class="hint">Если в записи несколько человек, сумма делится между ними поровну.</div>`}
@@ -1043,8 +1079,8 @@ function openPerson(pid){
   const inr=list.filter(e=>e.ts>=r.s&&e.ts<r.e),tp=inr.reduce((a,e)=>a+share(e),0),ta=list.reduce((a,e)=>a+share(e),0);
   const bc={};inr.forEach(e=>{bc[e.cat]=(bc[e.cat]||0)+share(e)});
   const body=el(`<div>
-    <div class="card hero" style="margin-top:4px"><div class="lbl">${esc(r.label)}</div><div class="big">${money(tp,true)}<small> смн</small></div><div class="stats"><div><span>Записей</span><b>${inr.length}</b></div><div><span>За всё время</span><b>${money(ta,true)}</b></div></div></div>
-    ${Object.keys(bc).length?`<div class="card"><h3>На что</h3>${Object.keys(bc).sort((a,b)=>bc[b]-bc[a]).map(c=>`<div class="crow"><div class="ico" style="--c:${cat(c).color}">${cat(c).emoji}</div><div class="mid"><div class="nm"><span>${esc(cat(c).name)}</span><b>${money(bc[c],true)}</b></div><div class="sub"><div class="cbar"><i style="width:${bc[c]/tp*100}%;background:${cat(c).color}"></i></div></div></div></div>`).join('')}</div>`:''}
+    <div class="card hero" style="margin-top:4px"><div class="lbl">${esc(r.label)}</div><div class="big">${money(tp,true)}<small> смн</small></div><div class="stats"><div${inr.length?' data-a="j"':''}><span>Записей${inr.length?' <b class="lnk" style="font-size:inherit">›</b>':''}</span><b>${inr.length}</b></div><div data-a="jall"><span>За всё время <b class="lnk" style="font-size:inherit">›</b></span><b>${money(ta,true)}</b></div></div></div>
+    ${Object.keys(bc).length?`<div class="card"><h3>На что</h3>${Object.keys(bc).sort((a,b)=>bc[b]-bc[a]).map(c=>`<button class="crow" data-pc="${c}"><div class="ico" style="--c:${cat(c).color}">${cat(c).emoji}</div><div class="mid"><div class="nm"><span>${esc(cat(c).name)}</span><b>${money(bc[c],true)} <span style="color:var(--t3)">›</span></b></div><div class="sub"><div class="cbar"><i style="width:${bc[c]/tp*100}%;background:${cat(c).color}"></i></div></div></div></button>`).join('')}</div>`:''}
     <div class="sec">Последние записи</div>
     <div class="group">${list.slice(-60).reverse().map(e=>rowHTML(e,true)).join('')||'<div class="empty">Пока нет записей</div>'}</div>
     <button class="btn sec2" data-a="j">Открыть в журнале</button>
@@ -1054,7 +1090,9 @@ function openPerson(pid){
   body.onclick=async e=>{
     const row=e.target.closest('.row');if(row){openEditor(row.dataset.id);return}
     const a=e.target.closest('[data-a]')?.dataset.a;
+    const pc=e.target.closest('[data-pc]');if(pc){goJournal({person:pid,cat:pc.dataset.pc});return}
     if(a==='j')goJournal({person:pid});
+    if(a==='jall')goJournal({person:pid,all:true});
     if(a==='ren'){const n=await ask({title:'Переименовать',input:'Имя',value:p.name,ok:'Сохранить'});if(n&&n.trim()){p.name=n.trim();await savePpl();closeSheet(sh);renderActive()}}
     if(a==='del'){if(await ask({title:`Удалить «${p.name}»?`,text:'Записи останутся, просто без этого человека.',ok:'Удалить',danger:true})){
       S.ppl=S.ppl.filter(x=>x.id!==pid);await savePpl();const ch=S.entries.filter(e=>(e.ppl||[]).includes(pid));ch.forEach(e=>e.ppl=e.ppl.filter(x=>x!==pid));await Store.putMany(ch);closeSheet(sh);changed()}}
@@ -1070,6 +1108,7 @@ function openEditor(id){
     <div class="drow" style="margin-top:4px"><label class="field big"><span>Сумма</span><input id="eAmt" inputmode="decimal" value="${String(e.orig??e.amt).replace('.',',')}"></label>
       <label class="field" style="flex:.5"><span>Валюта</span><select id="eCur">${curs.map(c=>`<option value="${c}"${(e.cur||'TJS')===c?' selected':''}>${c==='TJS'?'смн':c}</option>`).join('')}</select></label></div>
     <label class="field full"><span>На что</span><input id="eTxt" value="${esc(e.text)}" placeholder="без описания" autocomplete="off"></label>
+    ${linksHTML(e0)}
     <div class="dl">Категория</div><div class="chips wrap" id="eCats"></div>
     <div class="dl">Для кого</div><div class="chips wrap" id="ePpl"></div>
     <div class="drow"><label class="field"><span>Когда</span><input type="datetime-local" id="eDate" value="${toLocalInput(e.ts)}"></label></div>
@@ -1086,6 +1125,10 @@ function openEditor(id){
     const c=ev.target.closest('[data-c]');if(c){e.cat=c.dataset.c;catTouched=true;rc();return}
     const p=ev.target.closest('[data-p]');if(p){if(p.dataset.p==='+'){const n=await ask({title:'Новый человек',input:'Имя',ok:'Добавить'});if(n&&n.trim()){const x=await ensurePerson(n.trim());e.ppl.push(x.id)}}else{const i=e.ppl.indexOf(p.dataset.p);i<0?e.ppl.push(p.dataset.p):e.ppl.splice(i,1)}rc();return}
     const a=ev.target.closest('[data-a]')?.dataset.a;if(!a)return;
+    if(a==='hist'){goJournal({text:{k:norm(e0.text),l:e0.text},all:true});return}
+    if(a==='catm'){goReport({type:'month',off:monthOff(e0.ts)},e0.cat);return}
+    if(a==='day'){goJournal({rng:dayRng(e0.ts)});return}
+    if(a==='per'){openPerson(ev.target.closest('[data-pp]').dataset.pp);return}
     if(a==='del'){closeSheet(sh);const bak={...e0};await delEntry(e0.id);toast(`Удалено: <b>${money(e0.amt)} смн</b> ${esc(e0.text)}`,{undo:()=>addEntry(bak)});return}
     const amt=parseFloat($('#eAmt',body).value.replace(/\s/g,'').replace(',','.'));
     if(!(amt>0)){shakeEl($('#eAmt',body).parentNode);return}
@@ -1094,6 +1137,16 @@ function openEditor(id){
     if(a==='save'){await updEntry(out);closeSheet(sh);toast('Сохранено',{ms:1500})}
     if(a==='dup'){const n={...out,id:uid(),ts:Date.now(),cr:Date.now()};delete n.upd;await addEntry(n);closeSheet(sh);toastAdded(n)}
   };
+}
+// связи записи: та же покупка во всей истории, категория в отчёте, весь день, люди
+function linksHTML(e){
+  const k=norm(e.text),L0=[];
+  if(k){const same=S.entries.filter(x=>norm(x.text)===k);if(same.length>1){const t=total(same);L0.push(`<button data-a="hist">«${esc(e.text)}» ×${same.length} · ${money(t,true)} смн <b>›</b></button>`)}}
+  const c=cat(e.cat),d=new Date(e.ts);
+  L0.push(`<button data-a="catm">${c.emoji} ${esc(c.name)} за ${MON[d.getMonth()]} <b>›</b></button>`);
+  L0.push(`<button data-a="day">${d.getDate()} ${MONG[d.getMonth()]} <b>›</b></button>`);
+  (e.ppl||[]).forEach(p=>{const x=person(p);if(x)L0.push(`<button data-a="per" data-pp="${p}">${esc(x.name)} <b>›</b></button>`)});
+  return `<div class="links">${L0.join('')}</div>`;
 }
 function shakeEl(x){x.classList.remove('shake');void x.offsetWidth;x.classList.add('shake')}
 
@@ -1153,6 +1206,7 @@ function openCat(id,after){
     <div class="dl">Цвет</div><div class="swatches">${PALETTE.map(p=>`<button class="sw${p===c.color?' on':''}" data-col="${p}" style="background:${p}"></button>`).join('')}</div>
     <div class="list" style="margin-top:14px"><label class="li"><span class="grow">Бюджет в месяц, смн</span><input id="cBud" inputmode="decimal" placeholder="нет" value="${c.budget||''}"></label></div>
     <button class="btn" data-a="save">${isNew?'Добавить':'Сохранить'}</button>
+    ${!isNew?`<div class="btns"><button class="btn sec2" data-a="cj">Все записи</button><button class="btn sec2" data-a="cr">В отчёте</button></div>`:''}
     ${!isNew&&id!=='other'?`<button class="btn bad" data-a="del">Удалить категорию</button>`:''}
   </div>`);
   const sh=openSheet(isNew?'Новая категория':c.name,body);
@@ -1160,6 +1214,8 @@ function openCat(id,after){
     const em=ev.target.closest('[data-em]');if(em){c.emoji=em.dataset.em;$('#cEm',body).value=c.emoji;return}
     const col=ev.target.closest('[data-col]');if(col){c.color=col.dataset.col;$$('.sw',body).forEach(s=>s.classList.toggle('on',s===col));return}
     const a=ev.target.closest('[data-a]')?.dataset.a;
+    if(a==='cj'){goJournal({cat:id,all:true});return}
+    if(a==='cr'){goReport({type:'month',off:0},id);return}
     if(a==='save'){c.name=$('#cNm',body).value.trim();if(!c.name){shakeEl($('#cNm',body).parentNode);return}
       c.emoji=[...new Intl.Segmenter().segment($('#cEm',body).value.trim())][0]?.segment||'🧾';c.budget=parseFloat($('#cBud',body).value.replace(',','.'))||0;
       if(isNew)S.cats.splice(S.cats.length-1,0,c);else S.cats[S.cats.findIndex(x=>x.id===id)]=c;
@@ -1345,7 +1401,18 @@ function toast(html,o={}){
 
 /* ---------- навигация ---------- */
 let VIEW='add';
+// сквозная навигация: запоминаем, откуда пришли, чтобы вернуться в то же место
+let BACK=[];const VN={add:'Расход',log:'Журнал',rep:'Отчёт',ppl:'Люди'};
+function pushBack(to){if(BACK.length>=20)BACK.shift();BACK.push({v:VIEW,to,P:{...P},selCat,repSel,L:{...L},LF:{...LF},sc:$('#v-'+VIEW+' .scroll')?.scrollTop||0})}
+function goBack(){const b=BACK.pop();if(!b)return;P=b.P;selCat=b.selCat;repSel=b.repSel;L=b.L;LF=b.LF;closeAllSheets();show(b.v);const sc=$('#v-'+b.v+' .scroll');if(sc)sc.scrollTop=b.sc}
+const backHTML=()=>{const b=BACK[BACK.length-1];return b&&b.to===VIEW?`<button class="backbtn" data-back><svg class="i" viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg>${VN[b.v]}</button>`:''};
+document.addEventListener('click',e=>{if(e.target.closest('[data-back]')){e.stopPropagation();goBack()}},true);
+const monthOff=ts=>{const n=new Date(),d=new Date(ts);return (d.getFullYear()-n.getFullYear())*12+d.getMonth()-n.getMonth()};
+const dayRng=ts=>{const d=sod(ts);return{s:d.getTime(),e:new Date(d.getFullYear(),d.getMonth(),d.getDate()+1).getTime(),label:dayLabel(d.getTime())}};
+function goReport(p,sc){pushBack('rep');P=p;selCat=sc||null;repSel=null;closeAllSheets();show('rep');$('#repBody').scrollTop=0;
+  if(sc)requestAnimationFrame(()=>{const row=$('#repBody .crow.sel');if(row)row.scrollIntoView({block:'center'})})}
 function show(v){
+  {const b=BACK[BACK.length-1];if(b&&v!==b.to)BACK=[]}
   VIEW=v;$$('.view').forEach(x=>x.classList.toggle('on',x.id==='v-'+v));$$('.tab').forEach(x=>x.classList.toggle('on',x.dataset.v===v));
   if(document.activeElement)document.activeElement.blur();
   renderActive();
@@ -1356,8 +1423,8 @@ function renderActive(){
   else if(VIEW==='rep')renderRep();
   else if(VIEW==='ppl')renderPpl();
 }
-$('#tabs').onclick=e=>{const b=e.target.closest('.tab');if(!b)return;
-  if(b.dataset.v==='log'&&VIEW!=='log'){LF={cat:null,person:null};L={off:0,all:false};LLIM=250}
+$('#tabs').onclick=e=>{const b=e.target.closest('.tab');if(!b)return;BACK=[];
+  if(b.dataset.v==='log'&&VIEW!=='log'){LF={cat:null,person:null,text:null,rng:null};L={off:0,all:false};LLIM=250}
   if(b.dataset.v===VIEW){const s=$('#v-'+VIEW+' .scroll');if(s)s.scrollTo({top:0,behavior:'smooth'})}
   show(b.dataset.v)};
 function applyTheme(){
