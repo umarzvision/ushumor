@@ -180,6 +180,8 @@ input.hx{position:absolute;left:50%;top:50%;width:2px;height:2px;opacity:.01;poi
 .bud .bar,.cbar{height:8px;border-radius:4px;background:var(--s3);overflow:hidden}
 .bud .bar i,.cbar i{display:block;height:100%;border-radius:4px;background:var(--acc)}
 .bud .bar i.over{background:var(--bad)}
+.bud .bar.tm{height:4px;border-radius:2px;margin-top:5px}
+.bud .bar.tm i{background:var(--acc2);border-radius:2px}
 .bud .bt{display:flex;justify-content:space-between;font-size:12.5px;color:var(--t2);margin-top:6px}
 .donutwrap{display:flex;justify-content:center;margin:4px 0 8px}
 .donut{width:210px;height:210px;overflow:visible}
@@ -871,7 +873,7 @@ function renderRep(){
     if(pt>0){const d=Math.round((tot-pt)/pt*100);const word={week:'неделе',month:'месяцу',year:'году'}[P.type];
       h+=`<div class="cmp"><span class="${d>0?'up':'dn'}">${d>0?'▲':'▼'} ${Math.abs(d)}%</span> к прошлому ${word}${pr.partial?' за те же дни':''} (${money(pt,true)} смн)</div>`}}
   if(P.type==='month'&&S.set.budget>0){const b=S.set.budget,left=b-tot,dl=ongoing?Math.max(1,Math.round((r.e-sod(now))/DAY)):0;
-    h+=`<div class="bud"><div class="bar"><i class="${tot>b?'over':''}" style="width:${Math.min(100,tot/b*100)}%"></i></div><div class="bt"><span>Бюджет ${money(b,true)}</span><span>${left>=0?'осталось '+money(left,true)+(dl?' · '+money(left/dl,true)+' в день':''):'перерасход '+money(-left,true)}</span></div></div>`}
+    h+=`<div class="bud"><div class="bar"><i class="${tot>b?'over':''}" style="width:${Math.min(100,tot/b*100)}%"></i></div><div class="bar tm"><i style="width:${(ongoing?(now-r.s)/(r.e-r.s):now>=r.e?1:0)*100}%"></i></div><div class="bt"><span>Бюджет ${money(b,true)}</span><span>${left>=0?'осталось '+money(left,true)+(dl?' · '+money(left/dl,true)+' в день':''):'перерасход '+money(-left,true)}</span></div></div>`}
   h+=`</div>`;
   // категории
   const bc={};list.forEach(e=>{bc[e.cat]=(bc[e.cat]||0)+e.amt});
