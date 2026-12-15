@@ -387,7 +387,7 @@ textarea.paste{width:100%;min-height:180px;border-radius:14px;border:0;backgroun
 
 <script>
 'use strict';
-const VER='1.8';
+const VER='1.9';
 const $=(s,r=document)=>r.querySelector(s), $$=(s,r=document)=>[...r.querySelectorAll(s)];
 const el=html=>{const t=document.createElement('template');t.innerHTML=html.trim();return t.content.firstElementChild};
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -818,6 +818,9 @@ function range(type,off){
 }
 const inR=r=>S.entries.filter(e=>e.ts>=r.s&&e.ts<r.e);
 const total=a=>r2(a.reduce((x,e)=>x+e.amt,0));
+// доля одного человека в записи: сумма делится поровну между отмеченными
+const share=e=>e.amt/((e.ppl||[]).length||1);
+const forN=n=>'на '+(['','','двоих','троих','четверых','пятерых'][n]||n);
 
 /* ---------- Журнал ---------- */
 let L={off:0,all:false},LF={cat:null,person:null,text:null,rng:null},LLIM=250;
@@ -833,6 +836,7 @@ function renderLog(){
   if(q)list=list.filter(e=>(norm(e.text)+' '+norm(e.note)+' '+norm(cat(e.cat).name)+' '+(e.ppl||[]).map(p=>norm(person(p)?.name)).join(' ')).includes(q));
   list.reverse();
   // фильтр-чипы по категориям периода
+  const val=LF.person?share:e=>e.amt; // журнал одного человека считаем по его доле
   const bc={};(r?inR(r):S.entries).forEach(e=>{bc[e.cat]=(bc[e.cat]||0)+e.amt});
   const cats=Object.keys(bc).sort((a,b)=>bc[b]-bc[a]);
   let h=backHTML();
@@ -843,22 +847,23 @@ function renderLog(){
     if(LF.person&&person(LF.person))h+=`<button class="chip on" data-fx="person">${esc(person(LF.person).name)} ✕</button>`;
     h+=`<button class="chip${!LF.cat?' on':''}" data-fc="">Все</button>`+cats.map(c=>`<button class="chip${LF.cat===c?' on':''}" data-fc="${c}">${cat(c).emoji} ${esc(cat(c).name)}</button>`).join('')+`</div>`;
   }
-  h+=`<div class="sumbar"><span>${list.length} ${plural(list.length,'запись','записи','записей')}${list.length&&!q?' · <button class="lnk" data-torep>в отчёте ›</button>':''}</span><b>${money(total(list))}${U}</b></div>`;
+  h+=`<div class="sumbar"><span>${list.length} ${plural(list.length,'запись','записи','записей')}${list.length&&!q?' · <button class="lnk" data-torep>в отчёте ›</button>':''}</span><b>${money(r2(list.reduce((x,e)=>x+val(e),0)))}${U}</b></div>`;
   if(!list.length){h+=S.entries.length?`<div class="empty"><b>🔍</b>Ничего не найдено</div>`:`<div class="empty"><b>🧾</b>Здесь появятся твои расходы.<br>Набери сумму на экране «Расход» и нажми ✓</div>`}
   let curDay=null,buf='',dayTot=0;
   const flush=()=>{if(curDay!==null)h+=`<div class="dayh" data-day="${curDay}"><span>${dayLabel(curDay)}</span><span class="num">${money(dayTot)}</span></div><div class="group">${buf}</div>`};
   list.slice(0,LLIM).forEach(e=>{
     const k=dayKey(e.ts);if(curDay===null||dayKey(curDay)!==k){flush();curDay=e.ts;buf='';dayTot=0}
-    dayTot+=e.amt;buf+=rowHTML(e);
+    dayTot+=val(e);buf+=rowHTML(e,false,!!LF.person);
   });
   flush();
   if(list.length>LLIM)h+=`<button class="morebtn" id="logMore">Показать ещё</button>`;
   $('#logBody').innerHTML=h;
 }
-function rowHTML(e,showDate){
+function rowHTML(e,showDate,asShare){
   const c=cat(e.cat),pp=(e.ppl||[]).map(p=>person(p)?.name).filter(Boolean);
   const sub=[c.name,pp.length?'для '+pp.join(', '):'',showDate?whenLabel(e.ts):hm(e.ts),e.note?'✎ '+e.note:''].filter(Boolean).join(' · ');
-  const a=e.cur&&e.cur!=='TJS'?`${nf.format(e.orig)} ${curLbl(e.cur)}<span class="o">${money(e.amt)} смн</span>`:money(e.amt);
+  const n=(e.ppl||[]).length;
+  const a=asShare&&n>1?`${money(share(e))}<span class="o">из ${money(e.amt)} · ${forN(n)}</span>`:e.cur&&e.cur!=='TJS'?`${nf.format(e.orig)} ${curLbl(e.cur)}<span class="o">${money(e.amt)} смн</span>`:money(e.amt);
   return `<button class="row" data-id="${e.id}"><div class="ico" style="--c:${c.color}">${c.emoji}</div><div class="mid"><div class="t${e.text?'':' none'}">${esc(e.text||'без описания')}</div><div class="s">${esc(sub)}</div></div><div class="a">${a}</div></button>`;
 }
 function plural(n,a,b,c){n=Math.abs(n)%100;const n1=n%10;if(n>10&&n<20)return c;if(n1>1&&n1<5)return b;if(n1===1)return a;return c}
@@ -1085,14 +1090,13 @@ $('#pplAdd').onclick=async()=>{const n=await ask({title:'Новый челове
 function openPerson(pid){
   const p=person(pid);if(!p)return;
   const r=range(P.type,P.off),list=S.entries.filter(e=>(e.ppl||[]).includes(pid));
-  const share=e=>e.amt/(e.ppl.length||1);
   const inr=list.filter(e=>e.ts>=r.s&&e.ts<r.e),tp=inr.reduce((a,e)=>a+share(e),0),ta=list.reduce((a,e)=>a+share(e),0);
   const bc={};inr.forEach(e=>{bc[e.cat]=(bc[e.cat]||0)+share(e)});
   const body=el(`<div>
     <div class="card hero" style="margin-top:4px"><div class="lbl">${esc(r.label)}</div><div class="big">${money(tp,true)}<small> смн</small></div><div class="stats"><div${inr.length?' data-a="j"':''}><span>Записей${inr.length?' <b class="lnk" style="font-size:inherit">›</b>':''}</span><b>${inr.length}</b></div><div data-a="jall"><span>За всё время <b class="lnk" style="font-size:inherit">›</b></span><b>${money(ta,true)}</b></div></div></div>
     ${Object.keys(bc).length?`<div class="card"><h3>На что</h3>${Object.keys(bc).sort((a,b)=>bc[b]-bc[a]).map(c=>`<button class="crow" data-pc="${c}"><div class="ico" style="--c:${cat(c).color}">${cat(c).emoji}</div><div class="mid"><div class="nm"><span>${esc(cat(c).name)}</span><b>${money(bc[c],true)} <span style="color:var(--t3)">›</span></b></div><div class="sub"><div class="cbar"><i style="width:${bc[c]/tp*100}%;background:${cat(c).color}"></i></div></div></div></button>`).join('')}</div>`:''}
     <div class="sec">Последние записи</div>
-    <div class="group">${list.slice(-60).reverse().map(e=>rowHTML(e,true)).join('')||'<div class="empty">Пока нет записей</div>'}</div>
+    <div class="group">${list.slice(-60).reverse().map(e=>rowHTML(e,true,true)).join('')||'<div class="empty">Пока нет записей</div>'}</div>
     <button class="btn sec2" data-a="j">Открыть в журнале</button>
     <div class="btns"><button class="btn sec2" data-a="ren">Переименовать</button><button class="btn bad" data-a="del">Удалить</button></div>
   </div>`);
